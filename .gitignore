@@ -1,0 +1,62 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/lib64/
+lib/parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# 虚拟环境
+venv/
+ENV/
+env/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# 敏感信息（绝对不能提交！）
+config/config.yaml
+*.env
+.env.local
+.env.*.local
+
+# 日志文件
+logs/*.log
+logs/*.log.*
+!logs/.gitkeep
+
+# 数据文件（运行时生成）
+data/coins_config.json
+data/history.json
+data/positions.json
+data/*.json
+
+# 操作系统
+.DS_Store
+Thumbs.db
+
+# 项目配置
+.trae/
+*.spec
+
+# 测试文件
+test_*.py
+diagnose_api.py
+switch_network.py

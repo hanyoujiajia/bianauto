@@ -1,0 +1,57 @@
+# 币安合约API配置
+api:
+  api_key: "YOUR_API_KEY_HERE"        # 替换为您的币安API Key
+  api_secret: "YOUR_API_SECRET_HERE"   # 替换为您的Secret Key
+  testnet: false                        # false=实盘交易, true=测试网
+
+# 邮件通知配置（SMTP）
+email:
+  smtp_server: "smtp.qq.com"           # QQ邮箱SMTP服务器
+  smtp_port: 465                       # SSL端口
+  sender_email: "your_email@qq.com"    # 发件人邮箱（需开启SMTP）
+  auth_code: "YOUR_AUTH_CODE_HERE"     # QQ邮箱授权码（非登录密码）
+  receiver_email: "receiver@example.com"  # 收件人邮箱
+
+# 交易参数默认值
+trading_params:
+  default_position_size: 300           # 默认开仓金额(USDT)
+  default_stop_loss_pct: 0.01          # 默认止损比例(1%)
+  default_take_profit_pct: 0.1         # 默认止盈比例(10%)
+  default_take_profit_strategy: 1      # 默认止盈策略:
+                                     # 1=保守型(+10%全平), 2=激进型(10/30/50%阶梯)
+                                     # 3=平衡型(10/50%两级), 4=长线型(+50%全平)
+  max_consecutive_stop_loss: 6         # 最大连续止损次数(触发风控)
+
+# 日志配置
+logging:
+  log_file: "logs/trading_bot.log"
+  max_file_size: "50MB"
+  backup_count: 10
+  level: "DEBUG"
+
+# ===== 使用说明 =====
+#
+# 1️⃣ 获取API密钥：
+#    - 登录 https://www.binance.com → API Management
+#    - 创建新 API Key（勾选 Enable Futures）
+#    - 复制 API Key 和 Secret Key 填入上方
+#
+# 2️⃣ 配置邮件通知（可选）：
+#    - 登录QQ邮箱 → 设置 → 账户 → POP3/SMTP服务 → 开启
+#    - 获取授权码（16位字符串）
+#    - 将授权码填入 email.auth_code 字段
+#
+# 3️⃣ 测试网模式（推荐新手先用）：
+#    - 设置 testnet: true
+#    - 访问 https://testnet.binancefuture.com/ 获取测试网密钥
+#    - 可以安全测试所有功能，无资金风险
+#
+# 4️⃣ 止盈策略说明：
+#    策略1 (保守型): 上涨10%止盈全部仓位
+#    策略2 (激进型): +10%→50%, +30%→25%, +50%→25%（三级阶梯）
+#    策略3 (平衡型): +10%→50%, +50%→100%（两级阶梯）
+#    策略4 (长线型): 上涨50%止盈全部仓位
+#
+# ⚠️ 安全提醒：
+# - 绝对不要将真实的 API Key 提交到 Git 仓库！
+# - 本文件为示例，实际使用请复制为 config.yaml 并填入真实信息
