@@ -377,8 +377,9 @@ class PriceMonitor:
                     try:
                         # 优化：优先使用价格缓存，避免重复API调用
                         # （主监控线程每0.5秒更新一次缓存，数据足够新）
+                        # [FIX-2024-04-24] 修复NoneType比较错误
                         cached_price = self.price_cache.get(symbol)
-                        if cached_price and cached_price > 0:
+                        if cached_price is not None and cached_price > 0:
                             current_price = cached_price
                         else:
                             # 缓存为空时才调用API
@@ -387,9 +388,20 @@ class PriceMonitor:
                             if not api_key or not api_secret:
                                 continue
 
-                            client = BinanceClient(api_key, api_secret)
-                            ticker = client.futures_symbol_ticker(symbol=symbol)
-                            current_price = float(ticker['price'])
+                            try:
+                                client = BinanceClient(api_key, api_secret)
+                                ticker = client.futures_symbol_ticker(symbol=symbol)
+                                current_price = float(ticker['price'])
+                            except Exception as e:
+                                self.logger.debug(
+                                    f"风险检测-获取{symbol}价格API失败: {type(e).__name__}: {e}",
+                                    module="price_monitor"
+                                )
+                                continue  # 获取失败则跳过本轮检测
+
+                        # 安全检查：确保 current_price 有效
+                        if not current_price or current_price <= 0:
+                            continue
 
                         # 更新价格缓存
                         self.price_cache[symbol] = current_price
@@ -416,8 +428,9 @@ class PriceMonitor:
 
                             # 0. 记录创新高（用于重新开仓基准），但不更新止损/止盈线
                             #    止损线保持基于原始入场价计算（固定不变）
-                            last_breakthrough = coin.get("last_breakthrough_price", coin.get("breakthrough_price", 0))
-                            if current_price > last_breakthrough:
+                            last_breakthrough = coin.get("last_breakthrough_price") or \
+                                               coin.get("breakthrough_price") or 0
+                            if last_breakthrough > 0 and current_price > last_breakthrough:
                                 # 只更新突破基准价（用于止损后重新开仓的判断）
                                 risk_mgr.update_breakthrough_price(symbol, current_price)
                                 self.logger.info(

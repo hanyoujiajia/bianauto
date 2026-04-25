@@ -117,13 +117,14 @@ class MainWindow:
         ttk.Button(btn_frame, text="刷新列表", command=self._refresh_coin_table, width=12).pack(side=tk.LEFT, padx=3)
 
         # 数据表格
-        columns = ("symbol", "breakthrough", "current_price", "status", "position_size", "margin_mode", "leverage")
+        columns = ("symbol", "breakthrough", "current_price", "stop_loss", "status", "position_size", "margin_mode", "leverage")
         self.coin_tree = ttk.Treeview(coin_frame, columns=columns, show="headings", height=6)
 
         # 表头设置
         self.coin_tree.heading("symbol", text="币种名称")
         self.coin_tree.heading("breakthrough", text="突破价格 (美元)")
         self.coin_tree.heading("current_price", text="当前价格 (美元)")
+        self.coin_tree.heading("stop_loss", text="止损价格 (美元)")
         self.coin_tree.heading("status", text="状态")
         self.coin_tree.heading("position_size", text="金额 (USDT)")
         self.coin_tree.heading("margin_mode", text="保证金模式")
@@ -133,6 +134,7 @@ class MainWindow:
         self.coin_tree.column("symbol", width=110, anchor=tk.CENTER)
         self.coin_tree.column("breakthrough", width=110, anchor=tk.CENTER)
         self.coin_tree.column("current_price", width=110, anchor=tk.CENTER)
+        self.coin_tree.column("stop_loss", width=110, anchor=tk.CENTER)
         self.coin_tree.column("status", width=90, anchor=tk.CENTER)
         self.coin_tree.column("position_size", width=90, anchor=tk.CENTER)
         self.coin_tree.column("margin_mode", width=100, anchor=tk.CENTER)
@@ -602,10 +604,15 @@ class MainWindow:
             margin_mode = coin.get("margin_mode", "ISOLATED")
             leverage = coin.get("leverage", 10)
 
+            # 计算止损价格：使用历史最高点（last_breakthrough_price）或初始突破价格
+            base_price = coin.get("last_breakthrough_price") or coin.get("breakthrough_price", 0)
+            stop_loss_price = base_price * 0.99 if base_price > 0 else 0
+
             values = (
                 coin["symbol"],
                 f"${coin['breakthrough_price']:,.6f}",
                 f"${current_price:,.6f}" if current_price and current_price > 0 else "--",
+                f"${stop_loss_price:,.6f}" if stop_loss_price > 0 else "--",
                 status_map.get(status, status),
                 f"{coin['position_size']:,.0f}",
                 margin_mode_map.get(margin_mode, margin_mode),

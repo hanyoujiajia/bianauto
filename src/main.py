@@ -139,13 +139,18 @@ def main():
         if order_result["success"]:
             entry_price = order_result["entry_price"]
 
+            # 获取突破基准价（用于计算固定止损线）
+            # 优先使用配置的breakthrough_price，否则使用实际入场价
+            breakthrough_config = coin.get("breakthrough_price", 0) or entry_price
+
             # 开仓成功 - 更新完整的持仓信息
             config.update_coin(
                 symbol,
                 status="active",  # 保持持仓中
-                last_breakthrough_price=entry_price,
-                stop_loss_price=risk_mgr.calculate_stop_loss_price(entry_price),
-                take_profit_price=risk_mgr.calculate_take_profit_price(entry_price),
+                last_breakthrough_price=entry_price,  # 用于重开仓判断（会随新高更新）
+                stop_loss_base_price=breakthrough_config,  # 固定的止损基准价（不变!）
+                stop_loss_price=risk_mgr.calculate_stop_loss_price(breakthrough_config),
+                take_profit_price=risk_mgr.calculate_take_profit_price(breakthrough_config),
                 entry_price=entry_price
             )
 
@@ -162,7 +167,7 @@ def main():
                 'entry_price': entry_price,
                 'quantity': order_result.get('quantity', 0),
                 'usdt_amount': order_result.get('usdt_amount', position_size),
-                'breakthrough_price': coin_data.get('last_breakthrough_price', coin_data.get('breakthrough_price', 0)),
+                'breakthrough_price': breakthrough_config,  # ✅ 使用固定的突破基准价
                 'stop_loss_price': sl_price,
                 'take_profit_price': tp_price,
                 'margin_mode': coin_data.get('margin_mode', 'ISOLATED'),
@@ -220,8 +225,10 @@ def main():
             # 2. 增加连续止损计数
             new_count = risk_mgr.increment_stop_loss_count(symbol)
 
-            # 3. 获取风险信息
-            breakthrough_price = coin.get("last_breakthrough_price", coin.get("breakthrough_price", 0))
+            # 3. 获取风险信息（使用固定的止损基准价）
+            breakthrough_price = coin.get("stop_loss_base_price") or \
+                               coin.get("breakthrough_price") or \
+                               coin.get("entry_price", 0)
             sl_info = {
                 "breakthrough_price": breakthrough_price,
                 "stop_loss_price": coin.get("stop_loss_price", 0),
@@ -268,11 +275,16 @@ def main():
 
             # 记录止损事件到交易日志文件 (logs/trades.log)
             logger.trade("STOP_LOSS", symbol, {
+                'stop_loss_line': sl_info.get('stop_loss_price', 0),  # 预设止损线（基于突破价）
+                'trigger_price': current_price,                       # 触发止损时的市场价格
                 'exit_price': close_result.get('exit_price'),
                 'pnl': close_result.get('pnl'),
                 'pnl_percentage': close_result.get('pnl_percentage'),
                 'consecutive_loss_count': new_count
             })
+
+            # 发送止损通知邮件
+            notifier.send_stop_loss_email(symbol, close_result, sl_info)
 
             logger.error(
                 f"[止损完成] {symbol} 平仓价:${close_result.get('exit_price') or 0:.6f} | "

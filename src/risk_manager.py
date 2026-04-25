@@ -145,10 +145,16 @@ class RiskManager:
             return False, {}
 
         # 获取用于计算止损线的基准价格
-        # 使用 last_breakthrough_price（会随创新高而更新的最高价）
-        # 这样确保止损后重开仓时，止损基准会上移到历史最高点
-        base_price = coin.get("last_breakthrough_price") or \
-                   coin.get("breakthrough_price", 0)
+        # ⚠️ 重要：使用固定的止损基准价（stop_loss_base_price），而不是会随新高更新的 last_breakthrough_price
+        # 这样确保同一持仓周期内止损线固定不变，不会因为价格上涨而上移
+
+        # 优先级：stop_loss_base_price (固定) > breakthrough_price (配置) > entry_price (入场)
+        base_price = coin.get("stop_loss_base_price") or \
+                   coin.get("breakthrough_price") or \
+                   coin.get("entry_price") or 0
+
+        if base_price <= 0:
+            return False, {"error": "无效的基准价格", "symbol": symbol}
 
         stop_loss_price = self.calculate_stop_loss_price(base_price)
 
@@ -173,11 +179,17 @@ class RiskManager:
                 module="risk_manager"
             )
         else:
-            distance_pct = ((current_price / stop_loss_price) - 1) * 100
-            self.logger.debug(
-                f"{symbol} 未触发止损 | 当前:${current_price:.6f} | 止损线:${stop_loss_price:.6f} | 距离:{distance_pct:+.2f}%",
-                module="risk_manager"
-            )
+            if stop_loss_price > 0:
+                distance_pct = ((current_price / stop_loss_price) - 1) * 100
+                self.logger.debug(
+                    f"{symbol} 未触发止损 | 当前:${current_price:.6f} | 止损线:${stop_loss_price:.6f} | 距离:{distance_pct:+.2f}%",
+                    module="risk_manager"
+                )
+            else:
+                self.logger.debug(
+                    f"{symbol} 未触发止损 | 当前:${current_price:.6f} | 止损线:无效(基准价=0)",
+                    module="risk_manager"
+                )
         
         return should_stop_loss, info
     
@@ -210,6 +222,13 @@ class RiskManager:
             return False, {}
         
         breakthrough_price = coin.get("last_breakthrough_price", coin["breakthrough_price"])
+
+        if not breakthrough_price or breakthrough_price <= 0:
+            self.logger.warning(
+                f"{symbol} 止盈检查跳过 | 原因:突破价格无效(breakthrough_price={breakthrough_price})",
+                module="risk_manager"
+            )
+            return False, {}
         
         # 获取当前币种的止盈策略（默认使用策略1）
         take_profit_strategy = coin.get("take_profit_strategy", 1)

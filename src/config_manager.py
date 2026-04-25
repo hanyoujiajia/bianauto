@@ -94,8 +94,8 @@ class ConfigManager:
                 "default_position_size": 100
             },
             "price_monitor": {
-                "gui_refresh_interval": 1,
-                "risk_check_interval": 0.5
+                "gui_refresh_interval": 0.3,
+                "risk_check_interval": 0.2
             },
             "notification": {
                 "enabled": True,
@@ -360,7 +360,7 @@ class ConfigManager:
             'breakthrough_price', 'position_size', 'status',
             'consecutive_stop_loss', 'last_breakthrough_price',
             'current_price', 'entry_price', 'stop_loss_price',
-            'take_profit_price',
+            'take_profit_price', 'stop_loss_base_price',  # 新增：固定止损基准价
             'margin_mode',  # 新增：保证金模式（逐仓/全仓）
             'leverage',     # 新增：杠杆倍数
             'take_profit_strategy'  # 新增：止盈策略（1-4）
@@ -386,7 +386,8 @@ class ConfigManager:
 
             # 数值类型验证和处理
             if key in ['breakthrough_price', 'position_size', 'current_price',
-                       'entry_price', 'stop_loss_price', 'take_profit_price']:
+                       'entry_price', 'stop_loss_price', 'take_profit_price',
+                       'stop_loss_base_price']:  # 🆕 新增：固定止损基准价
                 if isinstance(value, (int, float)) and value >= 0:
                     # 价格相关字段使用6位小数精度，金额字段使用2位
                     if key == 'position_size':

@@ -328,45 +328,91 @@ class TradingLogger:
             })
         """
         if not self._trade_logger:
-            return
+            # 尝试重新初始化交易日志器
+            try:
+                self._setup_trade_logger()
+            except Exception as e:
+                # 如果还是失败，输出到主日志作为后备
+                self.logger.warning(
+                    f"[交易日志] 无法写入 trades.log (初始化失败): {e}",
+                    module="logger"
+                )
+                # 后备方案：写入主日志文件
+                self.logger.info(
+                    f"[{event_type}] {symbol} | {details}",
+                    module="trade_log"
+                )
+                return
 
         # 构造结构化的交易记录
         timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
 
         # 根据事件类型格式化输出
         if event_type == "OPEN":
+            # 安全获取所有值，防止None导致的格式化错误
+            entry_price = details.get('entry_price') or 0
+            quantity = details.get('quantity') or 0
+            usdt_amount = details.get('usdt_amount') or 0
+            breakthrough_price = details.get('breakthrough_price') or 0
+            stop_loss_price = details.get('stop_loss_price') or 0
+            take_profit_price = details.get('take_profit_price') or 0
+            margin_mode = details.get('margin_mode') or 'ISOLATED'
+            leverage = details.get('leverage') or 10
+
             msg = (
                 f"[开仓] {symbol} | "
-                f"入场价:${details.get('entry_price', 0):,.6f} | "
-                f"数量:{details.get('quantity', 0):.6f} | "
-                f"金额:${details.get('usdt_amount', 0):,.2f} USDT | "
-                f"突破价:${details.get('breakthrough_price', 0):,.6f} | "
-                f"止损线:${details.get('stop_loss_price', 0):,.6f} (-1%) | "
-                f"止盈线:${details.get('take_profit_price', 0):,.6f} (+10%) | "
-                f"模式:{details.get('margin_mode', 'ISOLATED')} | "
-                f"杠杆:{details.get('leverage', 10)}x"
+                f"入场价:${entry_price:,.6f} | "
+                f"数量:{quantity:.6f} | "
+                f"金额:${usdt_amount:,.2f} USDT | "
+                f"突破价:${breakthrough_price:,.6f} | "
+                f"止损线:${stop_loss_price:,.6f} (-1%) | "
+                f"止盈线:${take_profit_price:,.6f} (+10%) | "
+                f"模式:{margin_mode} | "
+                f"杠杆:{leverage}x"
             )
 
         elif event_type == "STOP_LOSS":
+            stop_loss_line = details.get('stop_loss_line') or 0      # 预设止损线（基于突破价）
+            trigger_price = details.get('trigger_price') or 0         # 触发时的市场价
+            exit_price = details.get('exit_price') or 0              # 实际成交价
+            pnl = details.get('pnl') or 0
+            pnl_pct = details.get('pnl_percentage') or 0
+            loss_count = details.get('consecutive_loss_count') or 0
+
+            # 计算触发价相对止损线的偏离程度
+            trigger_deviation = ((trigger_price / stop_loss_line) - 1) * 100 if stop_loss_line > 0 else 0
+
+            # 计算成交价相对触发价的滑点
+            slippage = ((exit_price / trigger_price) - 1) * 100 if trigger_price > 0 else 0
+
             msg = (
                 f"[止损] {symbol} | "
-                f"出场价:${details.get('exit_price', 0):,.6f} | "
-                f"盈亏:${details.get('pnl', 0):+,.2f} ({details.get('pnl_percentage', 0):+.2f}%) | "
-                f"累计止损:{details.get('consecutive_loss_count', 0)}次"
+                f"止损线:${stop_loss_line:,.6f} | "
+                f"触发价:${trigger_price:,.6f} ({trigger_deviation:+.2f}%) | "
+                f"成交价:${exit_price:,.6f} ({slippage:+.2f}%) | "
+                f"盈亏:${pnl:+,.2f} ({pnl_pct:+.2f}%) | "
+                f"累计:{loss_count}次"
             )
 
         elif event_type == "TAKE_PROFIT":
+            exit_price = details.get('exit_price') or 0
+            pnl = details.get('pnl') or 0
+            pnl_pct = details.get('pnl_percentage') or 0
+
             msg = (
                 f"[止盈] {symbol} | "
-                f"出场价:${details.get('exit_price', 0):,.6f} | "
-                f"盈利:${details.get('pnl', 0):+,.2f} ({details.get('pnl_percentage', 0):+.2f}%)"
+                f"出场价:${exit_price:,.6f} | "
+                f"盈利:${pnl:+,.2f} ({pnl_pct:+.2f}%)"
             )
 
         elif event_type == "RISK_BLOCK":
+            loss_count = details.get('consecutive_loss_count') or 0
+            reason = details.get('reason') or '风控保护'
+
             msg = (
                 f"[风控] {symbol} | "
-                f"连续止损{details.get('consecutive_loss_count', 0)}次已达上限 | "
-                f"原因:{details.get('reason', '风控保护')}"
+                f"连续止损{loss_count}次已达上限 | "
+                f"原因:{reason}"
             )
 
         else:
