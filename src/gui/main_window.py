@@ -1,5 +1,5 @@
 # 主窗口模块 - 币安量化交易系统的图形界面主窗口
-# 功能：整合币种管理面板、实时监控面板、系统日志面板
+# 功能：整合币种管理面板、实时监控面板、系统日志面板、回测系统面板
 # 技术栈：Python Tkinter (ttk主题控件)
 
 import tkinter as tk
@@ -7,6 +7,7 @@ from tkinter import ttk, messagebox
 from typing import Dict, Any, List, Optional
 from ..config_manager import ConfigManager
 from ..logger import TradingLogger
+from .backtest_panel import BacktestPanel
 
 
 class MainWindow:
@@ -29,21 +30,35 @@ class MainWindow:
         self.root = tk.Tk()
         self.config = ConfigManager()
         self.logger = TradingLogger()
-        
+
         # 设置窗口基本属性
         self._setup_window()
-        
+
         # 创建UI组件（按从上到下的顺序）
         self._create_menu_bar()
         self._create_toolbar()
-        self._create_coin_panel()
-        self._create_monitor_panel()
-        self._create_log_panel()
-        
+
+        # 创建Notebook用于切换实盘交易/回测系统
+        self.main_notebook = ttk.Notebook(self.root)
+        self.main_notebook.pack(fill=tk.BOTH, expand=True, padx=5, pady=5)
+
+        # ===== Tab 1: 实盘交易（原有功能）=====
+        self.trading_frame = ttk.Frame(self.main_notebook)
+        self.main_notebook.add(self.trading_frame, text="  实盘交易  ")
+
+        # 在trading_frame中创建原有面板
+        self._create_coin_panel(parent=self.trading_frame)
+        self._create_monitor_panel(parent=self.trading_frame)
+        self._create_log_panel(parent=self.trading_frame)
+
+        # ===== Tab 2: 回测系统（新增功能）=====
+        self.backtest_frame = BacktestPanel(self.main_notebook)
+        self.main_notebook.add(self.backtest_frame, text="  回测系统  ")
+
         # 设置日志GUI回调（让日志能实时显示在界面上）
         self.logger.set_gui_callback(self._on_log_message)
-        
-        self.logger.info("主窗口初始化完成", module="gui")
+
+        self.logger.info("主窗口初始化完成（含回测系统）", module="gui")
     
     def _setup_window(self):
         """配置窗口标题、大小、位置等属性"""
@@ -102,9 +117,12 @@ class MainWindow:
         
         ttk.Button(toolbar, text="✖ 退出程序", command=self._on_close).pack(side=tk.RIGHT, padx=5)
     
-    def _create_coin_panel(self):
+    def _create_coin_panel(self, parent=None):
         """创建币种管理面板（表格 + 操作按钮）"""
-        coin_frame = ttk.LabelFrame(self.root, text="  交易币种管理  ", padding="10")
+        if parent is None:
+            parent = self.root
+
+        coin_frame = ttk.LabelFrame(parent, text="  交易币种管理  ", padding="10")
         coin_frame.pack(side=tk.TOP, fill=tk.BOTH, expand=False, padx=10, pady=5)
         
         # 按钮行
@@ -155,17 +173,23 @@ class MainWindow:
         # 加载已有数据
         self._refresh_coin_table()
     
-    def _create_monitor_panel(self):
+    def _create_monitor_panel(self, parent=None):
         """创建实时监控面板（显示价格和统计信息）"""
-        monitor_frame = ttk.LabelFrame(self.root, text="  实时监控面板  ", padding="10")
+        if parent is None:
+            parent = self.root
+
+        monitor_frame = ttk.LabelFrame(parent, text="  实时监控面板  ", padding="10")
         monitor_frame.pack(side=tk.TOP, fill=tk.X, padx=10, pady=5)
 
         self.monitor_label = ttk.Label(monitor_frame, text="等待启动监控...", font=("Microsoft YaHei UI", 10))
         self.monitor_label.pack(side=tk.LEFT)
     
-    def _create_log_panel(self):
+    def _create_log_panel(self, parent=None):
         """创建系统日志面板（带过滤和清空功能）"""
-        log_frame = ttk.LabelFrame(self.root, text="  系统日志  ", padding="10")
+        if parent is None:
+            parent = self.root
+
+        log_frame = ttk.LabelFrame(parent, text="  系统日志  ", padding="10")
         log_frame.pack(side=tk.BOTTOM, fill=tk.BOTH, expand=True, padx=10, pady=5)
 
         # 工具栏

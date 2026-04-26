@@ -55,3 +55,13 @@ logging:
 # ⚠️ 安全提醒：
 # - 绝对不要将真实的 API Key 提交到 Git 仓库！
 # - 本文件为示例，实际使用请复制为 config.yaml 并填入真实信息
+
+# 回测系统配置
+backtest:
+  default_initial_balance: 10000      # 默认初始虚拟资金(USDT)
+  default_commission_rate: 0.0004     # 默认手续费率(0.04%)
+  default_slippage: 0                 # 默认滑点(0表示理想成交)
+  default_kline_interval: "1h"        # 默认K线周期
+  cache_dir: "data/backtest_cache"    # 历史数据缓存目录
+  max_data_points: 50000              # 单次请求最大数据点数限制
+  chart_dpi: 100                      # 图表分辨率
